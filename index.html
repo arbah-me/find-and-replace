@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en" class="h-full">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Find & Replace</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        darkMode: "class",
+      };
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cairo:wght@200..1000&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="https://arbah-me.github.io/arbah_new_meeting_form/pwa-512x512.png"
+    />
+    <style>
+      * {
+        font-family: "Cairo", sans-serif;
+        font-optical-sizing: auto;
+        font-style: normal;
+        font-variation-settings: "slnt" 0;
+      }
+    </style>
+  </head>
+
+  <body
+    class="h-full bg-slate-50 text-slate-900 dark:bg-slate-900 dark:text-slate-100 transition-colors"
+  >
+    <div class="max-w-6xl mx-auto p-6">
+      <header class="mb-6 flex items-center justify-between">
+        <div>
+          <h1 class="text-2xl font-semibold">Find & Replace</h1>
+          <p class="text-slate-600 dark:text-slate-400 mt-1">
+            Each rule line:
+            <code class="px-1 py-0.5 bg-slate-100 dark:bg-slate-800 rounded"
+              >find,replace</code
+            >
+          </p>
+        </div>
+
+        <!-- Dark mode toggle -->
+        <button
+          id="themeToggle"
+          class="rounded-lg p-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 transition"
+          title="Toggle dark mode"
+        >
+          🌙
+        </button>
+      </header>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- INPUT -->
+        <section
+          class="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 p-4"
+        >
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="font-medium">Input string</h2>
+            <button
+              id="clearInput"
+              class="px-3 py-1.5 text-sm rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600"
+            >
+              Clear
+            </button>
+          </div>
+
+          <textarea
+            id="inputText"
+            class="w-full h-80 p-3 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-slate-400 dark:focus:ring-slate-500 text-sm"
+            placeholder="Paste/type your input here..."
+          ></textarea>
+        </section>
+
+        <!-- RULES -->
+        <section
+          class="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 p-4"
+        >
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="font-medium">Find & Replace Rules</h2>
+            <button
+              id="applyBtn"
+              class="px-3 py-1.5 text-sm rounded-lg bg-emerald-600 text-white hover:bg-emerald-500"
+            >
+              Apply
+            </button>
+          </div>
+
+          <textarea
+            id="rulesText"
+            class="w-full h-80 p-3 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-slate-400 dark:focus:ring-slate-500 text-sm"
+            placeholder="hello,hi
+remove-me,"
+          ></textarea>
+
+          <div
+            class="mt-3 flex flex-wrap items-center gap-4 text-sm text-slate-700 dark:text-slate-300"
+          >
+            <label class="inline-flex items-center gap-2">
+              <input
+                id="useRegex"
+                type="checkbox"
+                class="rounded border-slate-300 dark:border-slate-600"
+              />
+              Treat find as regex
+            </label>
+
+            <label class="inline-flex items-center gap-2">
+              <input
+                id="caseSensitive"
+                type="checkbox"
+                class="rounded border-slate-300 dark:border-slate-600"
+              />
+              Case sensitive
+            </label>
+
+            <label class="inline-flex items-center gap-2">
+              <input
+                id="applyLive"
+                type="checkbox"
+                class="rounded border-slate-300 dark:border-slate-600"
+                checked
+              />
+              Apply live
+            </label>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <script>
+      const inputEl = document.getElementById("inputText");
+      const rulesEl = document.getElementById("rulesText");
+      const applyBtn = document.getElementById("applyBtn");
+      const clearInputBtn = document.getElementById("clearInput");
+      const themeToggle = document.getElementById("themeToggle");
+
+      const useRegexEl = document.getElementById("useRegex");
+      const caseSensitiveEl = document.getElementById("caseSensitive");
+      const applyLiveEl = document.getElementById("applyLive");
+
+      const STORAGE_KEYS = {
+        input: "fr_input",
+        rules: "fr_rules",
+        useRegex: "fr_useRegex",
+        caseSensitive: "fr_caseSensitive",
+        applyLive: "fr_applyLive",
+        theme: "fr_theme",
+      };
+
+      /* -------------------------
+         THEME
+      --------------------------*/
+
+      function setTheme(theme) {
+        document.documentElement.classList.toggle("dark", theme === "dark");
+        themeToggle.textContent = theme === "dark" ? "☀️" : "🌙";
+        localStorage.setItem(STORAGE_KEYS.theme, theme);
+      }
+
+      function initTheme() {
+        const saved = localStorage.getItem(STORAGE_KEYS.theme);
+        if (saved) {
+          setTheme(saved);
+        } else {
+          const prefersDark = window.matchMedia(
+            "(prefers-color-scheme: dark)",
+          ).matches;
+          setTheme(prefersDark ? "dark" : "light");
+        }
+      }
+
+      themeToggle.addEventListener("click", () => {
+        const isDark = document.documentElement.classList.contains("dark");
+        setTheme(isDark ? "light" : "dark");
+      });
+
+      /* -------------------------
+         FIND & REPLACE
+      --------------------------*/
+
+      function escapeRegExp(str) {
+        return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      }
+
+      function parseRuleLine(line) {
+        if (!line.trim()) return null;
+        const firstComma = line.indexOf(",");
+        if (firstComma === -1) return [line.trim(), ""];
+        return [line.slice(0, firstComma).trim(), line.slice(firstComma + 1)];
+      }
+
+      function applyRules() {
+        const lines = rulesEl.value.split(/\r?\n/);
+        let output = inputEl.value;
+        const flags = caseSensitiveEl.checked ? "g" : "gi";
+
+        for (const line of lines) {
+          const parsed = parseRuleLine(line);
+          if (!parsed) continue;
+          const [find, replace] = parsed;
+          if (!find) continue;
+
+          try {
+            const pattern = useRegexEl.checked ? find : escapeRegExp(find);
+            const re = new RegExp(pattern, flags);
+            output = output.replace(re, replace);
+          } catch {}
+        }
+
+        inputEl.value = output;
+        saveToStorage();
+      }
+
+      function maybeLiveApply() {
+        if (applyLiveEl.checked) applyRules();
+      }
+
+      /* -------------------------
+         LOCAL STORAGE
+      --------------------------*/
+
+      function saveToStorage() {
+        localStorage.setItem(STORAGE_KEYS.input, inputEl.value);
+        localStorage.setItem(STORAGE_KEYS.rules, rulesEl.value);
+        localStorage.setItem(STORAGE_KEYS.useRegex, useRegexEl.checked);
+        localStorage.setItem(
+          STORAGE_KEYS.caseSensitive,
+          caseSensitiveEl.checked,
+        );
+        localStorage.setItem(STORAGE_KEYS.applyLive, applyLiveEl.checked);
+      }
+
+      function loadFromStorage() {
+        inputEl.value = localStorage.getItem(STORAGE_KEYS.input) || "";
+        rulesEl.value = localStorage.getItem(STORAGE_KEYS.rules) || "";
+        useRegexEl.checked =
+          localStorage.getItem(STORAGE_KEYS.useRegex) === "true";
+        caseSensitiveEl.checked =
+          localStorage.getItem(STORAGE_KEYS.caseSensitive) === "true";
+        applyLiveEl.checked =
+          localStorage.getItem(STORAGE_KEYS.applyLive) !== "false";
+      }
+
+      let saveTimeout;
+      function debouncedSave() {
+        clearTimeout(saveTimeout);
+        saveTimeout = setTimeout(saveToStorage, 300);
+      }
+
+      /* -------------------------
+         EVENTS
+      --------------------------*/
+
+      applyBtn.addEventListener("click", applyRules);
+
+      clearInputBtn.addEventListener("click", () => {
+        inputEl.value = "";
+        saveToStorage();
+      });
+
+      inputEl.addEventListener("input", () => {
+        debouncedSave();
+        maybeLiveApply();
+      });
+
+      rulesEl.addEventListener("input", () => {
+        debouncedSave();
+        maybeLiveApply();
+      });
+
+      useRegexEl.addEventListener("change", saveToStorage);
+      caseSensitiveEl.addEventListener("change", saveToStorage);
+      applyLiveEl.addEventListener("change", saveToStorage);
+
+      // Init
+      initTheme();
+      loadFromStorage();
+    </script>
+  </body>
+</html>
